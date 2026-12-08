@@ -6,7 +6,7 @@
 # ==============================================================================
 
 # --- KONFIGURACJA ---
-LOKALNA_WERSJA="1.2"
+LOKALNA_WERSJA="1.3"
 GITHUB_URL_RAW="https://raw.githubusercontent.com/piotrrgw/auto_aktualizacja_pc/main/wersja_mac.txt"
 GITHUB_REPO_URL="https://github.com/piotrrgw/auto_aktualizacja_pc"
 
@@ -45,7 +45,7 @@ CLI_MODE=false
 WYBOR=""
 
 pokaz_pomoc() {
-    printf "${GREEN}Uzycie: ./Auto_Aktualizacja_Mac.sh [OPCJA]${NC}\n\n"
+    printf "${GREEN}Uzycie: ./Aktualizacja.command [OPCJA]${NC}\n\n"
     printf "Dostepne opcje:\n"
     printf "  -a, --all      Pelna aktualizacja (Homebrew + Mac App Store + System)\n"
     printf "  -p, --apps     Tylko aplikacje (Homebrew + Mac App Store)\n"
@@ -346,4 +346,4 @@ REPORT_TEXT="RAPORT AKTUALIZACJI MAC\n==============================\n• Homebr
 
 osascript -e "display dialog \"$REPORT_TEXT\" with title \"Podsumowanie Aktualizacji\" buttons {\"OK\"} default button \"OK\" with icon note giving up after 90" 2>/dev/null || true
 
-# Footer: Piotr M 🚂 & Gemini | Wersja: v1.2
+# Footer: Piotr M 🚂 & Gemini | Wersja: v1.3

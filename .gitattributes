@@ -4,3 +4,4 @@
 # Wymuszenie CRLF dla skryptow Windows Batch i LF dla skryptow Shell
 *.bat text eol=crlf
 *.sh text eol=lf
+*.command text eol=lf

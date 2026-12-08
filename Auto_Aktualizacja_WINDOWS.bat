@@ -14,12 +14,12 @@ if errorlevel 1 (
     echo [ INFO ] Wywolywanie monitu autoryzacji [UAC]...
     echo ===================================================
     set "CURRENT_BAT=%~f0"
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process cmd.exe -ArgumentList '/c', $env:CURRENT_BAT -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process cmd.exe -ArgumentList ('/c \"\"' + $env:CURRENT_BAT + '\"\"') -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
     if errorlevel 1 (
         color 0C
         echo.
         echo ===================================================
-        echo [ BLAD ] Nie udzielono uprawnien administratora!
+        echo [ BLAD ] Nie udzielono uprawnien administratora.
         echo          Uruchom skrypt jako administrator.
         echo ===================================================
         echo.
@@ -32,10 +32,10 @@ cd /d "%~dp0"
 :: ---------------------------------------------------
 :: INICJALIZACJA POMIARU CZASU
 :: ---------------------------------------------------
-powershell -NoProfile -Command "Get-Date | Export-Clixml -Path $env:TEMP\script_start.xml"
+powershell -NoProfile -Command "Get-Date | Export-Clixml -Path \"$env:TEMP\script_start.xml\""
 
 :: Ustawienia wersji i repozytorium
-set "LOKALNA_WERSJA=1.2"
+set "LOKALNA_WERSJA=1.3"
 set "GITHUB_URL_RAW=https://raw.githubusercontent.com/piotrrgw/auto_aktualizacja_pc/main/wersja.txt"
 set "GITHUB_REPO_URL=https://github.com/piotrrgw/auto_aktualizacja_pc"
 
@@ -82,7 +82,7 @@ if "%LOKALNA_WERSJA%"=="%ZDALNA_WERSJA%" (
 set "STAT_NEW_VER=Dostepna v%ZDALNA_WERSJA%"
 color 0E
 echo ===================================================
-echo [ UWAGA ] DOSTEPNA JEST NOWA WERSJA SKRYPTU! v%ZDALNA_WERSJA%
+echo [ UWAGA ] DOSTEPNA JEST NOWA WERSJA SKRYPTU: v%ZDALNA_WERSJA%
 echo ===================================================
 echo [ 1 ] Kontynuuj aktualizacje [obecna wersja]
 echo [ 2 ] Otworz GitHuba i zakoncz
@@ -122,7 +122,7 @@ echo.
 
 echo ===================================================
 echo [ 2 / 2 ] Czy po aktualizacji wykonac czyszczenie systemu?
-echo         [Oproznienie Kosza, Temp, pamiec Winget, DISM]
+echo         [Oproznienie Kosza, DNS, Temp, DISM]
 echo [ 1 ] TAK [Zalecane - zwolnij miejsce na dysku]
 echo [ 2 ] NIE [Pomin czyszczenie]
 echo ===================================================
@@ -235,7 +235,7 @@ if "%INSTALUJ_STEROWNIKI%"=="NIE" (
     set "PS_CMD=Install-WindowsUpdate -MicrosoftUpdate -AcceptAll -IgnoreReboot"
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) { Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null; Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted -ErrorAction SilentlyContinue; Install-Module -Name PSWindowsUpdate -Force | Out-Null }; Import-Module PSWindowsUpdate; Add-WUServiceManager -ServiceID 7971f918-a847-4430-9279-4a52d1efe18d -Confirm:$false -ErrorAction SilentlyContinue | Out-Null; %PS_CMD%; exit 0 } catch { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) { Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null; Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted -ErrorAction SilentlyContinue; Install-Module -Name PSWindowsUpdate -Force | Out-Null }; Import-Module PSWindowsUpdate; Add-WUServiceManager -ServiceID 7971f918-a847-4430-9279-4a52d1efe18d -Confirm:$false -ErrorAction SilentlyContinue | Out-Null; %PS_CMD%; exit 0 } catch { Write-Host \"[ BLAD WU ] $($_.Exception.Message)\"; exit 1 }"
 if !errorlevel! equ 0 (
     set "STAT_SYS=OK"
 ) else (
@@ -282,14 +282,14 @@ echo Za chwile wyswietli sie okno z podsumowaniem...
 timeout /t 5 >nul
 
 :: Raport graficzny z wykrywaniem potrzeby restartu
-powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Add-Type -AssemblyName System.Windows.Forms; $start = Import-Clixml -Path \"$env:TEMP\script_start.xml\" -ErrorAction SilentlyContinue; $diff = if ($start) { (Get-Date) - $start } else { [TimeSpan]::Zero }; $timeStr = \"$($diff.Minutes) min. $($diff.Seconds) sek.\"; $isReboot = $false; try { Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue; $s = Get-WURebootStatus -Silent -ErrorAction SilentlyContinue; if ($s) { $isReboot = [bool]$s.RebootRequired } } catch {}; if (-not $isReboot) { if ((Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) { $isReboot = $true } }; if ($isReboot) { 'REBOOT_REQUIRED' | Out-File -FilePath \"$env:TEMP\reboot_status.txt\" -Encoding ascii }; $rebootMsg = if ($isReboot) { 'TAK (Wymagany restart systemu!)' } else { 'NIE' }; $icon = if ($isReboot) { [System.Windows.Forms.MessageBoxIcon]::Warning } else { [System.Windows.Forms.MessageBoxIcon]::Information }; $rebootAdvice = if ($isReboot) { 'Zalecane PONOWNE URUCHOMIENIE komputera.' } else { 'Ponowne uruchomienie nie jest wymagane.' }; $msg = \"RAPORT AKTUALIZACJI PC`n====================================`n`n- Nowa wersja skryptu: %STAT_NEW_VER%`n- Punkt przywracania: %STAT_RESTORE%`n- Srodowisko Winget: %STAT_WINGET%`n- Aktualizacja aplikacji: %STAT_APPS%`n- Aktualizacja WSL: %STAT_WSL%`n- Aktualizacja systemu: %STAT_SYS%`n- Aktualizacja sterownikow: %STAT_DRV%`n- Czyszczenie systemu: %STAT_CLEANUP%`n- Wymagany restart: $rebootMsg`n`n====================================`n LACZNY CZAS: $timeStr`n====================================`n`n$rebootAdvice\"; [System.Windows.Forms.MessageBox]::Show($msg, 'Podsumowanie aktualizacji', 'OK', $icon); Remove-Item -Path \"$env:TEMP\script_start.xml\" -ErrorAction SilentlyContinue"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName System.Windows.Forms; $start = Import-Clixml -Path \"$env:TEMP\script_start.xml\" -ErrorAction SilentlyContinue; $diff = if ($start) { (Get-Date) - $start } else { [TimeSpan]::Zero }; $totalMin = [math]::Floor($diff.TotalMinutes); $timeStr = \"$totalMin min. $($diff.Seconds) sek.\"; $isReboot = $false; try { Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue; $s = Get-WURebootStatus -Silent -ErrorAction SilentlyContinue; if ($s) { $isReboot = [bool]$s.RebootRequired } } catch {}; if (-not $isReboot) { if ((Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')) { $isReboot = $true } }; if ($isReboot) { 'REBOOT_REQUIRED' | Out-File -FilePath \"$env:TEMP\reboot_status.txt\" -Encoding ascii }; $rebootMsg = if ($isReboot) { 'TAK (Wymagany restart systemu)' } else { 'NIE' }; $icon = if ($isReboot) { [System.Windows.Forms.MessageBoxIcon]::Warning } else { [System.Windows.Forms.MessageBoxIcon]::Information }; $rebootAdvice = if ($isReboot) { 'Zalecane PONOWNE URUCHOMIENIE komputera.' } else { 'Ponowne uruchomienie nie jest wymagane.' }; $msg = \"RAPORT AKTUALIZACJI PC`n====================================`n`n- Nowa wersja skryptu: $env:STAT_NEW_VER`n- Punkt przywracania: $env:STAT_RESTORE`n- Srodowisko Winget: $env:STAT_WINGET`n- Aktualizacja aplikacji: $env:STAT_APPS`n- Aktualizacja WSL: $env:STAT_WSL`n- Aktualizacja systemu: $env:STAT_SYS`n- Aktualizacja sterownikow: $env:STAT_DRV`n- Czyszczenie systemu: $env:STAT_CLEANUP`n- Wymagany restart: $rebootMsg`n`n====================================`n LACZNY CZAS: $timeStr`n====================================`n`n$rebootAdvice\"; [System.Windows.Forms.MessageBox]::Show($msg, 'Podsumowanie aktualizacji', 'OK', $icon) | Out-Null; Remove-Item -Path \"$env:TEMP\script_start.xml\" -ErrorAction SilentlyContinue"
 
 :: Inteligentny monit o restart na zyczenie
 if exist "%temp%\reboot_status.txt" (
     del /q "%temp%\reboot_status.txt" >nul 2>&1
     color 0E
     echo ===================================================
-    echo  [ UWAGA ] SYSTEM WYMAGA PONOWNEGO URUCHOMIENIA!
+    echo  [ UWAGA ] SYSTEM WYMAGA PONOWNEGO URUCHOMIENIA
     echo ===================================================
     echo Czy chcesz zrestartowac komputer teraz?
     echo [ 1 ] TAK [Restart za 60 sekund - czas na zapisanie pracy]
@@ -298,7 +298,7 @@ if exist "%temp%\reboot_status.txt" (
     echo.
     choice /c 12 /n /m "Wybor: "
     if errorlevel 2 (
-        echo [ INFO ] Restart odlozony na pozniej. Pamietaj o ponownym uruchomieniu!
+        echo [ INFO ] Restart odlozony na pozniej. Pamietaj o ponownym uruchomieniu.
     ) else (
         echo [ INFO ] Inicjalizacja restartu za 60 sekund...
         shutdown /r /t 60 /c "Automatyczny restart po aktualizacji systemu Windows."
@@ -313,4 +313,4 @@ echo  Nacisnij dowolny klawisz, aby zamknac to okno...
 echo ===================================================
 pause >nul
 
-:: Footer: Piotr M 🚂 & Gemini | Wersja aplikacji: v1.2
+:: Footer: Piotr M 🚂 & Gemini | Wersja aplikacji: v1.3
